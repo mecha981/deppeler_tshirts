@@ -265,7 +265,13 @@ async function submit(){
   btn.disabled=true;btn.textContent="Enregistrement…";
   const c=colorOf(S.g3.color);
   const rec={nom:S.name,taille1:S.g1.size,taille2:S.g2.size,taille3:S.g3.size,couleur3:c[1],couleur3_code:c[0],couleur3_hex:c[2],date:new Date().toISOString()};
-  if(!DB||!UID||CANWRITE===false){go(8);return;}
+  if(!DB||!UID||CANWRITE===false){
+    for(let i=0;i<2;i++){
+      try{const r=await fetch("/api/reponses",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(rec)});
+        if(r.ok){S.saved=true;go(7);return;}}catch(e){}
+      await new Promise(r=>setTimeout(r,800));
+    }
+    go(8);return;}
   try{
     await DB.doc("reponses/"+UID).set(rec);
     S.saved=true;go(7);
@@ -316,7 +322,11 @@ function renderAdmin(){
 function openAdmin(){location.hash="reponses";}
 $("#adminLink").addEventListener("click",openAdmin);
 function route(){
-  if(location.hash==="#reponses"&&ISADMIN){
+  if(location.hash==="#reponses"&&!DB){
+    fetch("/api/reponses",{cache:"no-store"}).then(r=>r.json()).then(rows=>{ADMIN_ROWS=Array.isArray(rows)?rows:[];if(location.hash==="#reponses")renderAdmin();}).catch(()=>{});
+    renderAdmin();
+    $("#back").onclick=()=>{location.hash="";};
+  } else if(location.hash==="#reponses"&&ISADMIN){
     if(!unsub&&DB){unsub=DB.collection("reponses").onSnapshot(snap=>{ADMIN_ROWS=snap.docs.map(d=>d.data());if(location.hash==="#reponses")renderAdmin();},()=>{});}
     renderAdmin();
     $("#back").onclick=()=>{location.hash="";};
@@ -328,7 +338,7 @@ window.addEventListener("hashchange",route);
 render();
 (async()=>{
   try{
-    const c=window.claude; if(!c||!c.use)return;
+    const c=window.claude; if(!c||!c.use){route();return;}
     const [db,user]=await Promise.all([c.use("db"),c.use("user")]);
     DB=db;USER=user;
     if(user){
